@@ -28,6 +28,22 @@ The encoder lives in [`src/lib/serialize.ts`](src/lib/serialize.ts).
 
 ```sh
 npm install
-npm run dev     # local dev server
-npm run build   # type-check and build a single self-contained dist/index.html
+npm run dev       # local dev server
+npm run build     # type-check and build to dist/
+npm run preview   # serve the build (service worker included)
 ```
+
+## Deployment
+
+Every push to `main` runs [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), which builds the site and deploys it to GitHub Pages. The repository's **Settings › Pages › Source** must be set to **GitHub Actions**.
+
+The build reads `BASE_PATH` (set by the workflow to `/formula-serializer/`) so asset URLs, the manifest scope and the service worker all live under the Pages subpath.
+
+## PWA
+
+The app is an installable, offline-capable PWA via [`vite-plugin-pwa`](https://vite-pwa-org.netlify.app/):
+
+- `manifest.webmanifest` generated from `vite.config.ts` (name, colors, `standalone` display, icons)
+- a Workbox service worker that precaches the app shell, fonts and icons, and updates automatically
+- icons in `public/`: `favicon.svg`, `favicon.ico`, `pwa-192x192.png`, `pwa-512x512.png`, `maskable-icon-512x512.png`, `apple-touch-icon-180x180.png`
+- fonts (Geist, Geist Mono) bundled locally through Fontsource, so it works fully offline

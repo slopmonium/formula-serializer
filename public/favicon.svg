@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0a0a0a"/>
+  <g transform="translate(256 256) scale(0.92) translate(-256 -256)" font-family="'Geist Mono','DejaVu Sans Mono',ui-monospace,monospace" font-weight="700" font-size="150" text-anchor="middle">
+    <text x="166" y="226" fill="#fafafa">01</text>
+    <text x="346" y="226" fill="#38bdf8">F2</text>
+    <text x="166" y="392" fill="#fafafa">08</text>
+    <text x="346" y="392" fill="#52525b">FF</text>
+  </g>
+</svg>

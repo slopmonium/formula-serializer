@@ -162,7 +162,7 @@ export default function App() {
   const [molten, setMolten] = useState(false);
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-xl flex-col px-5 py-12">
+    <div className="mx-auto flex min-h-screen w-full max-w-xl flex-col px-[max(1.25rem,env(safe-area-inset-left))] pt-[max(3rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))]">
       <h1 className="text-lg font-semibold tracking-tight">Formula serializer</h1>
       <p className="text-muted-foreground mb-8 text-sm">Chemical formula to 8-digit hex.</p>
 
