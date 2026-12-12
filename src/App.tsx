@@ -1,322 +1,294 @@
-import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+import { ArrowRight, Check, Copy, Plus, X } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { serialize, toDigits, moltenHex, type DigitRole } from "@/lib/serialize";
+import type { ElementCount, HexDigit } from "@/lib/serialize";
+import { useBatch, useCopy, useSingle } from "@/lib/state";
+import { cn } from "@/lib/utils";
 
-function useCopy() {
-  const [copied, setCopied] = useState<string | null>(null);
-  const copy = async (key: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
-    }
-    setCopied(key);
-    setTimeout(() => setCopied((c) => (c === key ? null : c)), 1200);
-  };
-  return { copied, copy };
-}
+/* ---------------------------------------------------------------- pieces */
 
-const DIGIT_COLOR: Record<DigitRole, string> = {
-  element: "text-foreground",
-  count: "text-sky-600 dark:text-sky-400",
-  pad: "text-muted-foreground/40",
-  molten: "text-orange-500",
+const DIGIT_CLASS: Record<HexDigit["role"], string> = {
+  element: "text-white",
+  count: "text-primary",
+  pad: "text-pad",
+  molten: "text-molten",
 };
 
-function Single() {
-  const [formula, setFormula] = useState("H2O");
-  const [molten, setMolten] = useState(false);
-  const { copied, copy } = useCopy();
-  const result = useMemo(() => (formula.trim() ? serialize(formula) : null), [formula]);
-  const hex = result?.ok ? (molten ? moltenHex(result.hex) : result.hex) : null;
-
+function Digits({ digits }: { digits: HexDigit[] }) {
   return (
-    <div className="flex flex-col items-center gap-10 pt-8">
-      <div className="flex w-full items-center gap-4 border-b border-border pb-3 transition-colors focus-within:border-foreground">
-        <input
-          value={formula}
-          onChange={(e) => setFormula(e.target.value)}
-          placeholder="H2O"
-          spellCheck={false}
-          autoComplete="off"
-          autoFocus
-          aria-label="Chemical formula"
-          className="placeholder:text-muted-foreground/40 min-w-0 flex-1 bg-transparent font-mono text-2xl outline-none"
-        />
-        <MoltenToggle id="single-molten" checked={molten} onChange={setMolten} />
-      </div>
-
-      <div className="flex min-h-40 w-full flex-col items-center justify-start gap-5">
-        {result?.ok && hex && (
-          <>
-            <button
-              onClick={() => copy("main", hex)}
-              className="group flex items-center gap-3 rounded-xl px-4 py-2 transition-colors hover:bg-muted"
-              aria-label={`Copy ${hex}`}
-            >
-              <span className="font-mono text-5xl font-medium tracking-[0.12em] sm:text-6xl">
-                {toDigits(result.bytes, molten).map((d, i) => (
-                  <span key={i} className={DIGIT_COLOR[d.role]}>
-                    {d.char}
-                  </span>
-                ))}
-              </span>
-              <span className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
-                {copied === "main" ? <Check className="size-5" /> : <Copy className="size-5" />}
-              </span>
-            </button>
-            <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
-              {result.elements.map((e, i) => (
-                <span key={e.symbol} className="font-mono">
-                  <span className="text-foreground">{e.symbol}</span>
-                  {e.count > 1 && (
-                    <span className={i === result.maxPos ? DIGIT_COLOR.count : "line-through opacity-60"}>
-                      {e.count}
-                    </span>
-                  )}
-                  <span className="ml-1 opacity-60">Z{e.number}</span>
-                </span>
-              ))}
-            </div>
-            <p className="text-muted-foreground h-4 text-xs">{copied === "main" ? "Copied" : "Click to copy"}</p>
-          </>
-        )}
-        {result && !result.ok && <p className="text-destructive text-sm">{result.error}</p>}
-      </div>
-    </div>
+    <>
+      {digits.map((d, i) => (
+        <span key={i} className={DIGIT_CLASS[d.role]}>
+          {d.char}
+        </span>
+      ))}
+    </>
   );
 }
 
-function MoltenToggle({
+/** Placeholder shown in the hex panel when there's nothing valid to show. */
+function EmptyDigits() {
+  return <span className="text-pad/60">--------</span>;
+}
+
+function MoltenSwitch({
   id,
   checked,
   onChange,
-  showLabel = true,
-  label,
+  formula,
 }: {
   id: string;
   checked: boolean;
   onChange: (v: boolean) => void;
-  showLabel?: boolean;
-  label?: string;
+  formula?: string;
 }) {
   return (
     <div className="flex shrink-0 items-center gap-2">
-      <Checkbox
+      <Switch
         id={id}
         checked={checked}
-        onCheckedChange={(v) => onChange(v === true)}
-        aria-label={showLabel ? undefined : (label ?? "Molten")}
-        className="data-[state=checked]:border-orange-500 data-[state=checked]:bg-orange-500 data-[state=checked]:text-white"
+        onCheckedChange={onChange}
+        aria-label={formula ? `Molten for ${formula}` : undefined}
       />
-      {showLabel && (
-        <Label htmlFor={id} className="text-muted-foreground cursor-pointer font-normal">
-          Molten
-        </Label>
-      )}
+      <label
+        htmlFor={id}
+        className={cn("cursor-pointer text-sm font-medium select-none", checked ? "text-foreground" : "text-muted-foreground")}
+      >
+        Molten
+      </label>
     </div>
   );
 }
 
-interface Row {
-  id: number;
-  formula: string;
-  molten: boolean;
+/** Elements with subscript counts and atomic numbers, e.g. "H₂ 1 · O 8". */
+function ElementList({ elements, maxPos }: { elements: ElementCount[]; maxPos: number }) {
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-1">
+      {elements.map((e, i) => (
+        <span key={e.symbol} className="whitespace-nowrap">
+          <span className="text-foreground font-medium">{e.symbol}</span>
+          {e.count > 1 && (
+            <sub className={cn("font-medium", i === maxPos ? "text-primary" : "line-through")}>{e.count}</sub>
+          )}
+          <span className="ml-1 font-mono text-xs opacity-80">Z{e.number}</span>
+        </span>
+      ))}
+    </span>
+  );
 }
 
-let nextId = 1;
-const newRow = (formula = "", molten = false): Row => ({ id: nextId++, formula, molten });
+/** Shrink the big formula as it gets longer so it stays on one line. */
+function formulaSize(len: number) {
+  if (len <= 7) return "text-5xl sm:text-6xl";
+  if (len <= 10) return "text-4xl sm:text-5xl";
+  return "text-3xl sm:text-4xl";
+}
 
-const rowInputId = (id: number) => `row-${id}`;
-
-function Batch() {
-  const [rows, setRows] = useState<Row[]>(() =>
-    ["CO2", "NaCl", "Ca(OH)2", "C6H12O6", "CuSO4·5H2O"].map((f) => newRow(f)).concat(newRow()),
+function Legend({ dot, children }: { dot: string; children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className={cn("size-2 rounded-full", dot)} />
+      {children}
+    </span>
   );
-  const [focusId, setFocusId] = useState<number | null>(null);
+}
+
+const primaryButton =
+  "bg-primary text-primary-foreground flex items-center gap-2 rounded-full text-sm font-semibold transition-[filter] outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-40";
+
+/* ---------------------------------------------------------------- single */
+
+function Single() {
+  const s = useSingle();
   const { copied, copy } = useCopy();
-
-  useEffect(() => {
-    if (focusId == null) return;
-    const el = document.getElementById(rowInputId(focusId)) as HTMLInputElement | null;
-    el?.focus();
-    setFocusId(null);
-  }, [focusId]);
-
-  // Always keep one empty row at the end to type into.
-  const withTrailing = (list: Row[]) =>
-    list.length && list[list.length - 1].formula === "" ? list : [...list, newRow()];
-
-  const commit = (next: Row[], focus?: number) => {
-    setRows(withTrailing(next));
-    if (focus != null) setFocusId(focus);
-  };
-
-  const update = (id: number, patch: Partial<Row>) =>
-    commit(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-
-  const remove = (id: number) => {
-    const i = rows.findIndex((r) => r.id === id);
-    const next = rows.filter((r) => r.id !== id);
-    commit(next, next[Math.max(0, i - 1)]?.id);
-  };
-
-  const insertAfter = (id: number, formulas: string[], base = rows) => {
-    const i = base.findIndex((r) => r.id === id);
-    const added = formulas.map((f) => newRow(f));
-    commit([...base.slice(0, i + 1), ...added, ...base.slice(i + 1)], added[added.length - 1].id);
-  };
-
-  const onPaste = (row: Row, e: React.ClipboardEvent<HTMLInputElement>) => {
-    const text = e.clipboardData.getData("text");
-    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    if (lines.length < 2) return;
-    e.preventDefault();
-    const el = e.currentTarget;
-    const before = row.formula.slice(0, el.selectionStart ?? row.formula.length);
-    const after = row.formula.slice(el.selectionEnd ?? row.formula.length);
-    const base = rows.map((r) => (r.id === row.id ? { ...r, formula: before + lines[0] } : r));
-    insertAfter(row.id, [...lines.slice(1, -1), lines[lines.length - 1] + after], base);
-  };
-
-  const onKeyDown = (row: Row, e: React.KeyboardEvent<HTMLInputElement>) => {
-    const i = rows.findIndex((r) => r.id === row.id);
-    if (e.key === "Enter") {
-      e.preventDefault();
-      const next = rows[i + 1];
-      if (next && next.formula === "") setFocusId(next.id);
-      else insertAfter(row.id, [""]);
-    } else if (e.key === "Backspace" && row.formula === "" && rows.length > 1) {
-      e.preventDefault();
-      remove(row.id);
-    } else if (e.key === "ArrowDown" && rows[i + 1]) {
-      e.preventDefault();
-      setFocusId(rows[i + 1].id);
-    } else if (e.key === "ArrowUp" && rows[i - 1]) {
-      e.preventDefault();
-      setFocusId(rows[i - 1].id);
-    }
-  };
-
-  const results = rows.map((r) => {
-    if (!r.formula.trim()) return { row: r, hex: null, error: null };
-    const res = serialize(r.formula);
-    return res.ok
-      ? { row: r, hex: r.molten ? moltenHex(res.hex) : res.hex, error: null }
-      : { row: r, hex: null, error: res.error };
-  });
-  const hexes = results.flatMap((r) => (r.hex ? [r.hex] : []));
+  const ok = s.result?.ok ? s.result : null;
 
   return (
-    <div className="flex flex-col gap-4 pt-6">
-      <p className="text-muted-foreground text-sm">
-        One formula per row. Enter adds a row; pasting a list fills several.
-      </p>
-      <div className="flex flex-col">
-        <div className="text-muted-foreground grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,9rem)_2rem] items-center gap-3 border-b pb-2 text-xs font-medium">
-          <span>Formula</span>
-          <span className="text-center">Molten</span>
-          <span>Hex</span>
-          <span />
+    <div className="relative grid gap-3 md:grid-cols-2">
+      <section className="bg-card flex min-h-56 flex-col justify-between gap-6 rounded-[28px] p-6 shadow-sm sm:min-h-72 sm:p-7 dark:shadow-none">
+        <label htmlFor="formula" className="text-muted-foreground w-fit text-sm font-medium">
+          Formula
+        </label>
+        <input
+          id="formula"
+          value={s.formula}
+          onChange={(e) => s.setFormula(e.target.value)}
+          placeholder="H2O"
+          spellCheck={false}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          className={cn(
+            "placeholder:text-muted-foreground/40 w-full min-w-0 bg-transparent font-semibold tracking-tight outline-none",
+            formulaSize(s.formula.length),
+          )}
+        />
+        <div className="text-muted-foreground flex min-h-6 items-center justify-between gap-4 text-sm">
+          {ok ? <ElementList elements={ok.elements} maxPos={ok.maxPos} /> : <span />}
+          <MoltenSwitch id="molten" checked={s.molten} onChange={s.setMolten} />
         </div>
-        {results.map(({ row, hex, error }) => (
-          <div
-            key={row.id}
-            className="group grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,9rem)_2rem] items-center gap-3 border-b py-1.5 last:border-b-0"
-          >
-            <input
-              id={rowInputId(row.id)}
-              value={row.formula}
-              onChange={(e) => update(row.id, { formula: e.target.value })}
-              onPaste={(e) => onPaste(row, e)}
-              onKeyDown={(e) => onKeyDown(row, e)}
-              placeholder="Add formula"
-              spellCheck={false}
-              autoComplete="off"
-              aria-label="Formula"
-              className="placeholder:text-muted-foreground/50 focus:bg-muted/60 h-9 min-w-0 rounded-md bg-transparent px-2 font-mono text-base outline-none transition-colors sm:text-sm"
-            />
-            <div className={row.formula ? "flex justify-center" : "invisible flex justify-center"}>
-              <MoltenToggle
-                id={`molten-${row.id}`}
-                checked={row.molten}
-                onChange={(v) => update(row.id, { molten: v })}
-                showLabel={false}
-                label={`Molten for ${row.formula || "new row"}`}
-              />
-            </div>
-            {hex ? (
-              <span className="font-mono text-base font-medium tracking-[0.1em]">
-                {row.molten ? (
-                  <>
-                    <span className="text-orange-500">F</span>
-                    {hex.slice(1)}
-                  </>
-                ) : (
-                  hex
-                )}
-              </span>
-            ) : (
-              <span className="text-destructive line-clamp-2 text-xs leading-snug" title={error ?? undefined}>
-                {error}
-              </span>
-            )}
-            {hex ? (
-              <button
-                onClick={() => copy(`r${row.id}`, hex)}
-                aria-label={`Copy ${hex}`}
-                className="text-muted-foreground hover:text-foreground rounded-md p-1.5 opacity-60 transition group-hover:opacity-100"
-              >
-                {copied === `r${row.id}` ? <Check className="size-4" /> : <Copy className="size-4" />}
-              </button>
-            ) : row.formula ? (
-              <button
-                onClick={() => remove(row.id)}
-                aria-label={`Remove ${row.formula}`}
-                className="text-muted-foreground hover:text-foreground rounded-md p-1.5 opacity-60 transition group-hover:opacity-100"
-              >
-                <X className="size-4" />
-              </button>
-            ) : (
-              <span />
-            )}
-          </div>
-        ))}
-      </div>
-      <Button
-        variant="outline"
-        size="sm"
-        className="self-end rounded-full"
-        disabled={!hexes.length}
-        onClick={() => copy("all", hexes.join("\n"))}
+      </section>
+
+      <div
+        aria-hidden="true"
+        className="bg-background absolute top-1/2 left-1/2 z-10 grid size-12 -translate-x-1/2 -translate-y-1/2 rotate-90 place-items-center rounded-full md:rotate-0"
       >
-        {copied === "all" ? <Check /> : <Copy />}
-        Copy all
-      </Button>
+        <span className="bg-card text-foreground grid size-10 place-items-center rounded-full shadow-sm dark:shadow-none">
+          <ArrowRight className="size-5" />
+        </span>
+      </div>
+
+      <section className="bg-panel flex min-h-56 flex-col justify-between gap-6 rounded-[28px] p-6 text-white sm:min-h-72 sm:p-7 dark:ring-1 dark:ring-zinc-800">
+        <span className="text-sm font-medium text-zinc-400">Hex</span>
+        <button
+          onClick={() => s.hex && copy("main", s.hex)}
+          disabled={!s.hex}
+          aria-label={s.hex ? `${s.hex}, copy` : "No code yet"}
+          className="focus-visible:ring-primary -mx-2 w-fit rounded-xl px-2 text-left font-mono text-[2.6rem] leading-none font-medium tracking-[0.04em] outline-none focus-visible:ring-2 sm:text-6xl sm:tracking-[0.06em]"
+        >
+          {s.hex ? <Digits digits={s.digits} /> : <EmptyDigits />}
+        </button>
+        <div className="flex min-h-10 items-center justify-between gap-4" aria-live="polite">
+          {s.error ? (
+            <p className="text-sm text-red-300">{s.error}</p>
+          ) : (
+            <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-400">
+              <Legend dot="bg-primary">count</Legend>
+              <Legend dot="bg-pad">pad</Legend>
+              {s.molten && <Legend dot="bg-molten">molten</Legend>}
+            </span>
+          )}
+          {s.hex && (
+            <button
+              onClick={() => copy("main", s.hex!)}
+              className={cn(primaryButton, "focus-visible:ring-offset-panel h-10 px-4 focus-visible:ring-white")}
+            >
+              {copied === "main" ? <Check className="size-4" /> : <Copy className="size-4" />}
+              {copied === "main" ? "Copied" : "Copy"}
+            </button>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
+
+/* ---------------------------------------------------------------- batch */
+
+function Batch() {
+  const b = useBatch();
+  const { copied, copy } = useCopy();
+
+  return (
+    <div className="flex flex-col gap-5">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {b.items.map(({ row, hex, error, digits }) => {
+          const empty = row.formula === "";
+          // One element tree for both states, so the input keeps focus when the
+          // "add" card turns into a full card as you type.
+          return (
+            <li
+              key={row.id}
+              className={cn(
+                "group relative flex flex-col gap-4 rounded-3xl p-5 transition-colors",
+                empty
+                  ? "border-input focus-within:border-primary text-muted-foreground min-h-[88px] justify-center border-2 border-dashed sm:min-h-[136px]"
+                  : "bg-card shadow-sm dark:shadow-none",
+              )}
+            >
+              <div className="flex items-center gap-3">
+                {empty && <Plus className="size-5 shrink-0" aria-hidden="true" />}
+                <input
+                  {...b.inputProps(row)}
+                  placeholder={empty ? "Add a formula" : undefined}
+                  aria-label={empty ? "Add a formula" : "Formula"}
+                  className={cn(
+                    "placeholder:text-muted-foreground text-foreground min-w-0 flex-1 bg-transparent outline-none",
+                    empty ? "text-lg" : "text-2xl font-semibold tracking-tight",
+                  )}
+                />
+                {!empty && (
+                  <MoltenSwitch
+                    id={`molten-${row.id}`}
+                    checked={row.molten}
+                    onChange={(v) => b.update(row.id, { molten: v })}
+                    formula={row.formula}
+                  />
+                )}
+              </div>
+              {!empty &&
+                (hex ? (
+                  <button
+                    onClick={() => copy(`r${row.id}`, hex)}
+                    aria-label={`${hex}, copy`}
+                    className="bg-panel focus-visible:ring-primary flex min-w-0 items-center justify-between rounded-2xl px-4 py-3 text-left text-white outline-none focus-visible:ring-2 dark:ring-1 dark:ring-zinc-800"
+                  >
+                    <span className="font-mono text-lg tracking-[0.08em]">
+                      <Digits digits={digits} />
+                    </span>
+                    {copied === `r${row.id}` ? (
+                      <Check className="text-primary size-4" />
+                    ) : (
+                      <Copy className="size-4 text-zinc-500" />
+                    )}
+                  </button>
+                ) : (
+                  <p className="text-destructive rounded-2xl bg-red-50 px-4 py-3 text-sm dark:bg-red-950/40">{error}</p>
+                ))}
+              {!empty && (
+                <button
+                  onClick={() => b.remove(row.id, false)}
+                  aria-label={`Remove ${row.formula}`}
+                  className="bg-card text-muted-foreground hover:text-foreground focus-visible:ring-primary ring-border absolute -top-2 -right-2 grid size-7 place-items-center rounded-full opacity-0 shadow-sm ring-1 transition outline-none group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 motion-reduce:transition-none [@media(hover:none)]:opacity-100"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-muted-foreground text-center text-sm">
+        Press Enter to add a card. Paste a list to add one card per line.
+      </p>
+      <button
+        onClick={() => copy("all", b.hexes.join("\n"))}
+        disabled={!b.hexes.length}
+        className={cn(primaryButton, "focus-visible:ring-primary focus-visible:ring-offset-background h-11 self-center px-5")}
+      >
+        {copied === "all" ? <Check className="size-4" /> : <Copy className="size-4" />}
+        {copied === "all" ? "Copied" : `Copy all ${b.hexes.length} ${b.hexes.length === 1 ? "code" : "codes"}`}
+      </button>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- page */
+
+const tabClass =
+  "text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground h-9 flex-none rounded-full px-4 data-[state=active]:shadow-none";
 
 export default function App() {
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-xl flex-col px-[max(1.25rem,env(safe-area-inset-left))] pt-[max(3rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))]">
-      <h1 className="text-lg font-semibold tracking-tight">Formula serializer</h1>
-      <p className="text-muted-foreground mb-8 text-sm">Chemical formula to 8-digit hex.</p>
-
-      <Tabs defaultValue="single">
-        <TabsList>
-          <TabsTrigger value="single">Single</TabsTrigger>
-          <TabsTrigger value="batch">Batch</TabsTrigger>
-        </TabsList>
+    <div className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-[max(1rem,env(safe-area-inset-left))] pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-10">
+      <Tabs defaultValue="single" className="gap-6 sm:gap-8">
+        <header className="flex items-center justify-between gap-3">
+          <h1 className="flex min-w-0 items-center gap-2.5 text-lg font-semibold tracking-tight">
+            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-9 shrink-0 rounded-[8px] dark:ring-1 dark:ring-zinc-700" />
+            <span className="truncate">
+              <span className="hidden sm:inline">Formula serializer</span>
+              <span className="sm:hidden">Serializer</span>
+            </span>
+          </h1>
+          <TabsList className="bg-card h-auto rounded-full p-1 shadow-sm dark:shadow-none">
+            <TabsTrigger value="single" className={tabClass}>
+              Single
+            </TabsTrigger>
+            <TabsTrigger value="batch" className={tabClass}>
+              Batch
+            </TabsTrigger>
+          </TabsList>
+        </header>
         <TabsContent value="single">
           <Single />
         </TabsContent>

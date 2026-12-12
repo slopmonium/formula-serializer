@@ -135,7 +135,7 @@ export function encode(elements: ElementCount[]): SerializeResult {
   if (elements.length > MAX_ELEMENTS) {
     return {
       ok: false,
-      error: `Has ${elements.length} distinct elements; the limit is ${MAX_ELEMENTS}.`,
+      error: `${elements.length} elements; the limit is ${MAX_ELEMENTS}.`,
       elements,
     };
   }
@@ -153,7 +153,7 @@ export function encode(elements: ElementCount[]): SerializeResult {
   if (max > MAX_COUNT) {
     return {
       ok: false,
-      error: `${elements[maxPos].symbol} has a count of ${max}; the count byte (0xF0 + count) allows at most ${MAX_COUNT}.`,
+      error: `${elements[maxPos].symbol}×${max}: counts above ${MAX_COUNT} don't fit.`,
       elements,
     };
   }
