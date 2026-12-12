@@ -1,9 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#0a0a0a"/>
-  <g transform="translate(256 256) scale(0.92) translate(-256 -256)" font-family="'Geist Mono','DejaVu Sans Mono',ui-monospace,monospace" font-weight="700" font-size="150" text-anchor="middle">
-    <text x="166" y="226" fill="#fafafa">01</text>
-    <text x="346" y="226" fill="#38bdf8">F2</text>
-    <text x="166" y="392" fill="#fafafa">08</text>
-    <text x="346" y="392" fill="#52525b">FF</text>
+  <g transform="translate(256 256) scale(0.92) translate(-256 -256)" font-family="'Geist Mono','DejaVu Sans Mono',ui-monospace,monospace" font-weight="700" text-anchor="middle">
+    <text x="256" y="250" font-size="180" fill="#fafafa">H<tspan font-size="110" dy="36" fill="#38bdf8">2</tspan><tspan dy="-36">O</tspan></text>
+    <text x="256" y="390" font-size="78"><tspan fill="#fafafa">01</tspan><tspan fill="#38bdf8">F2</tspan><tspan fill="#fafafa">08</tspan><tspan fill="#52525b">FF</tspan></text>
   </g>
 </svg>
