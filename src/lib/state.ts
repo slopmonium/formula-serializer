@@ -126,10 +126,15 @@ export function useBatch() {
     commit(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
   const remove = (id: number, focusPrev = true) => {
+    if (!focusPrev) {
+      // Functional update: safe to call after an exit animation.
+      setRows((rs) => withTrailing(rs.filter((r) => r.id !== id)));
+      return;
+    }
     const i = rows.findIndex((r) => r.id === id);
     const next = rows.filter((r) => r.id !== id);
     const fallback = withTrailing(next);
-    commit(next, focusPrev ? fallback[Math.max(0, i - 1)]?.id : undefined);
+    commit(next, fallback[Math.max(0, i - 1)]?.id);
   };
 
   const insertAfter = (id: number, formulas: string[], base = rows) => {
@@ -182,4 +187,9 @@ export function useBatch() {
   });
 
   return { items, hexes, update, remove, inputProps };
+}
+
+/** True when the device asks for reduced motion. */
+export function prefersReducedMotion() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
