@@ -18,7 +18,7 @@ A small web page that turns a chemical formula into an 8-digit hex code. Built w
 | Ca(OH)2 | `1408F201` |
 | C6H12O6 | `0601FC08` |
 
-**Molten:** when checked, the code is shifted right by one hex digit and an `F` is put in front, keeping 8 digits (`01F208FF` → `F01F208F`). The last digit drops off.
+**Molten** is set per formula (a checkbox beside the input, or on each Batch row). When checked, that formula's code is shifted right by one hex digit and an `F` is put in front, keeping 8 digits (`01F208FF` → `F01F208F`). The last digit drops off.
 
 Only the highest count is stored, so different formulas can share a code (`H2O` and `H2O2` both give `01F208FF`).
 
